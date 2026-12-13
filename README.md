@@ -40,7 +40,7 @@ that repository first.
 ### Manually
 
 Download the zip of the latest [release](https://github.com/OctoMiku01/ProTV-YouTube-Playlist-Sync/releases) and
-extract it into `Packages/io.github.octomiku01.protv-youtube-playlist-sync/` of your project.
+extract it into `Packages/de.mikubeam.protv-youtube-playlist-sync/` of your project.
 
 ## Usage
 

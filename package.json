@@ -1,5 +1,5 @@
 {
-  "name": "io.github.octomiku01.protv-youtube-playlist-sync",
+  "name": "de.mikubeam.protv-youtube-playlist-sync",
   "displayName": "ProTV YouTube Playlist Sync",
   "version": "1.0.0",
   "description": "Keeps ProTV playlists in sync with YouTube playlists. Pick which ProTV playlist follows which YouTube playlist; the videos are fetched before every VRChat upload.",
