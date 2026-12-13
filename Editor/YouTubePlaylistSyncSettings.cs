@@ -5,8 +5,8 @@ using UnityEditor;
 namespace YouTubePlaylistSync
 {
     /// <summary>
-    /// Welche ProTV-Playlist mit welcher YouTube-Playlist synchronisiert wird.
-    /// Liegt in ProjectSettings/, nicht in Assets/: gehört also nicht zur Welt und wird nicht hochgeladen.
+    /// Which ProTV playlist follows which YouTube playlist.
+    /// Stored in ProjectSettings/, not Assets/, so it never becomes part of the uploaded world.
     /// </summary>
     [FilePath("ProjectSettings/YouTubePlaylistSync.asset", FilePathAttribute.Location.ProjectFolder)]
     public class YouTubePlaylistSyncSettings : ScriptableSingleton<YouTubePlaylistSyncSettings>
@@ -17,12 +17,12 @@ namespace YouTubePlaylistSync
         [Serializable]
         public class Entry
         {
-            /// <summary>GlobalObjectId der Playlist-Komponente in der Szene.</summary>
+            /// <summary>GlobalObjectId of the Playlist component in its scene.</summary>
             public string playlistKey;
             public bool enabled;
             public string youtubeId;
 
-            // Zustand des letzten Abgleichs, nur zur Anzeige.
+            // State of the last sync, for display only.
             public string youtubeTitle;
             public string lastSync;
             public string lastResult;

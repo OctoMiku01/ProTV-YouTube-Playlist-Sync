@@ -14,16 +14,22 @@ using UnityEngine;
 using VRC.SDKBase.Editor.BuildPipeline;
 using Debug = UnityEngine.Debug;
 using Entry = YouTubePlaylistSync.YouTubePlaylistSyncSettings.Entry;
+using Object = UnityEngine.Object;
 
 namespace YouTubePlaylistSync
 {
     /// <summary>
-    /// Synchronisiert ProTV-Playlists mit YouTube-Playlists (Zuordnung: YouTubePlaylistSyncSettings).
-    /// Läuft über das Fenster, das Menü und automatisch vor jedem VRChat-Build/Upload.
+    /// Syncs ProTV playlists with YouTube playlists (mapping: YouTubePlaylistSyncSettings).
+    /// Runs from the window, the menu, and automatically before every VRChat build/upload.
     /// </summary>
+    /// <remarks>
+    /// ProTV keeps the fields used here internal. This package lives in its own assembly, so it reads and
+    /// writes them through SerializedObject by their serialized names instead of accessing them directly.
+    /// </remarks>
     public static class YouTubePlaylistUpdater
     {
-        private const string Log = "[YouTube-Playlists] ";
+        private const string Log = "[YouTube Playlist Sync] ";
+        private const string ProgressTitle = "YouTube Playlist Sync";
         private const string Header = "?@^/#~";
         private const string NewFileFolder = "Assets/YouTube Playlists";
         private const int FetchTimeoutMs = 180000;
@@ -38,23 +44,52 @@ namespace YouTubePlaylistSync
 
         private static YouTubePlaylistSyncSettings Settings => YouTubePlaylistSyncSettings.instance;
 
-        [MenuItem("Tools/YouTube Playlist Sync/Playlists von YouTube aktualisieren", false, 1)]
-        private static void UpdateFromMenu()
+        [MenuItem("Tools/YouTube Playlist Sync/Sync All Playlists Now", false, 1)]
+        private static void SyncFromMenu()
         {
             Report report = SyncAllEnabled();
-            EditorUtility.DisplayDialog("YouTube-Playlists", report.ToString(), "OK");
+            EditorUtility.DisplayDialog(ProgressTitle, report.ToString(), "OK");
         }
 
-        // ---------- Zuordnung ----------
+        // ---------- ProTV data (internal fields, accessed via SerializedObject) ----------
+
+        private static TextAsset GetImportSource(PlaylistConfig config)
+        {
+            if (config == null) return null;
+            return new SerializedObject(config).FindProperty("importSrc")?.objectReferenceValue as TextAsset;
+        }
+
+        /// <summary>Number of entries currently baked into the playlist's PlaylistData.</summary>
+        public static int EntriesInScene(Playlist playlist)
+        {
+            Object storage = new SerializedObject(playlist).FindProperty("storage")?.objectReferenceValue;
+            if (storage == null) return 0;
+            SerializedProperty urls = new SerializedObject(storage).FindProperty("mainUrls");
+            return urls != null && urls.isArray ? urls.arraySize : 0;
+        }
+
+        private static void PointConfigAt(PlaylistConfig config, TextAsset source, string assetPath, string youtubeId)
+        {
+            var so = new SerializedObject(config);
+            SerializedProperty mode = so.FindProperty("importMode");
+            int local = Array.IndexOf(mode.enumNames, "LOCAL");
+            mode.enumValueIndex = local >= 0 ? local : 1;
+            so.FindProperty("importSrc").objectReferenceValue = source;
+            so.FindProperty("importPath").stringValue = assetPath;
+            so.FindProperty("importUrl").stringValue = YouTubeUrl(youtubeId);
+            so.ApplyModifiedProperties();
+        }
+
+        // ---------- Mapping ----------
 
         public static string KeyOf(Playlist playlist) => GlobalObjectId.GetGlobalObjectIdSlow(playlist).ToString();
 
-        /// <summary>Alle Playlists der offenen Szene mit ihrem Eintrag. Fehlende Einträge werden angelegt.</summary>
+        /// <summary>All playlists in the open scene with their entry. Missing entries are created.</summary>
         public static List<(Playlist playlist, Entry entry)> CollectScene()
         {
             var result = new List<(Playlist, Entry)>();
             bool added = false;
-            foreach (Playlist playlist in UnityEngine.Object.FindObjectsByType<Playlist>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            foreach (Playlist playlist in Object.FindObjectsByType<Playlist>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                          .OrderBy(p => GetPath(p.transform)))
             {
                 if (EditorUtility.IsPersistent(playlist)) continue;
@@ -62,7 +97,7 @@ namespace YouTubePlaylistSync
                 Entry entry = Settings.Find(key);
                 if (entry == null)
                 {
-                    // Übernahme aus dem Dateinamen der bisherigen .playlist-Datei ("... [PL…].playlist").
+                    // Take over the ID from the current file name ("... [PL…].playlist", as ProTV's generator names it).
                     string fromFile = IdFromImportFile(playlist);
                     entry = new Entry { playlistKey = key, youtubeId = fromFile, enabled = fromFile != null };
                     Settings.entries.Add(entry);
@@ -78,13 +113,13 @@ namespace YouTubePlaylistSync
 
         private static string IdFromImportFile(Playlist playlist)
         {
-            PlaylistConfig config = playlist.GetComponent<PlaylistConfig>();
-            if (config == null || config.importSrc == null) return null;
-            Match match = IdInFileName.Match(Path.GetFileName(AssetDatabase.GetAssetPath(config.importSrc)));
+            string path = ImportFilePath(playlist);
+            if (path == null) return null;
+            Match match = IdInFileName.Match(Path.GetFileName(path));
             return match.Success ? match.Groups[1].Value : null;
         }
 
-        /// <summary>Akzeptiert eine Playlist-ID oder jeden YouTube-Link mit "list=". Gibt null zurück, wenn nichts erkennbar ist.</summary>
+        /// <summary>Accepts a playlist ID or any YouTube link with "list=". Returns null when nothing matches.</summary>
         public static string ParseYouTubeId(string input)
         {
             if (string.IsNullOrWhiteSpace(input)) return null;
@@ -98,19 +133,13 @@ namespace YouTubePlaylistSync
 
         public static string ImportFilePath(Playlist playlist)
         {
-            PlaylistConfig config = playlist.GetComponent<PlaylistConfig>();
-            return config == null || config.importSrc == null ? null : AssetDatabase.GetAssetPath(config.importSrc);
-        }
-
-        public static int EntriesInScene(Playlist playlist)
-        {
-            PlaylistData data = playlist.storage;
-            return data == null || data.mainUrls == null ? 0 : data.mainUrls.Length;
+            TextAsset source = GetImportSource(playlist.GetComponent<PlaylistConfig>());
+            return source == null ? null : AssetDatabase.GetAssetPath(source);
         }
 
         private static string GetPath(Transform t) => t.parent == null ? t.name : GetPath(t.parent) + "/" + t.name;
 
-        // ---------- Abgleich ----------
+        // ---------- Sync ----------
 
         public sealed class Report
         {
@@ -121,10 +150,10 @@ namespace YouTubePlaylistSync
             public override string ToString()
             {
                 var sb = new StringBuilder();
-                Append(sb, "Aktualisiert", Updated);
-                Append(sb, "Unverändert", Unchanged);
-                Append(sb, "Fehlgeschlagen (alte Liste bleibt)", Failed);
-                return sb.Length == 0 ? "Keine Playlist zum Synchronisieren eingetragen." : sb.ToString().TrimEnd();
+                Append(sb, "Updated", Updated);
+                Append(sb, "Unchanged", Unchanged);
+                Append(sb, "Failed (previous entries kept)", Failed);
+                return sb.Length == 0 ? "No playlist is set up for syncing." : sb.ToString().TrimEnd();
             }
 
             private static void Append(StringBuilder sb, string title, List<string> lines)
@@ -139,7 +168,7 @@ namespace YouTubePlaylistSync
         public static Report SyncAllEnabled() =>
             Sync(CollectScene().Where(t => t.entry.enabled && !string.IsNullOrEmpty(t.entry.youtubeId)).ToList());
 
-        /// <summary>Synchronisiert die übergebenen Playlists. Ein Fehler lässt die bisherige Liste unverändert.</summary>
+        /// <summary>Syncs the given playlists. A failure leaves that playlist's entries unchanged.</summary>
         public static Report Sync(IList<(Playlist playlist, Entry entry)> targets)
         {
             var report = new Report();
@@ -162,7 +191,7 @@ namespace YouTubePlaylistSync
                 for (int i = 0; i < targets.Count; i++)
                 {
                     var (playlist, entry) = targets[i];
-                    EditorUtility.DisplayProgressBar("YouTube-Playlists", $"{playlist.name} wird abgerufen …", (float)i / targets.Count);
+                    EditorUtility.DisplayProgressBar(ProgressTitle, $"Fetching {playlist.name} …", (float)i / targets.Count);
                     try
                     {
                         if (!cache.TryGetValue(entry.youtubeId, out var fetched))
@@ -200,7 +229,7 @@ namespace YouTubePlaylistSync
 
         private static void Remember(Entry entry, string result, bool failed)
         {
-            entry.lastSync = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            entry.lastSync = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             entry.lastResult = result;
             entry.lastFailed = failed;
         }
@@ -215,8 +244,9 @@ namespace YouTubePlaylistSync
                 .ToList();
             if (entries.Count == 0)
             {
-                Remember(entry, "YouTube hat keine abspielbaren Videos geliefert", true);
-                report.Failed.Add(playlist.name + ": YouTube hat keine abspielbaren Videos geliefert");
+                const string noVideos = "YouTube returned no playable videos";
+                Remember(entry, noVideos, true);
+                report.Failed.Add(playlist.name + ": " + noVideos);
                 return;
             }
 
@@ -230,23 +260,24 @@ namespace YouTubePlaylistSync
 
             string newText = text.ToString();
 
-            // Zieldatei: die bisherige, wenn sie zu dieser YouTube-Playlist gehört, sonst eine neue im ProTV-Namensschema.
+            // Target file: the current one if it belongs to this YouTube playlist, otherwise a new one named like ProTV's generator does.
             PlaylistConfig config = playlist.GetComponent<PlaylistConfig>();
             if (config == null) config = Undo.AddComponent<PlaylistConfig>(playlist.gameObject);
-            string assetPath = config.importSrc != null ? AssetDatabase.GetAssetPath(config.importSrc) : null;
+            TextAsset currentSource = GetImportSource(config);
+            string assetPath = currentSource != null ? AssetDatabase.GetAssetPath(currentSource) : null;
             if (assetPath == null || IdInFileName.Match(Path.GetFileName(assetPath)).Groups[1].Value != id)
                 assetPath = $"{NewFileFolder}/Playlist - {SafeFileName(yt.title)} [{id}].playlist";
 
             string fullPath = Path.GetFullPath(assetPath);
             string oldText = File.Exists(fullPath) ? File.ReadAllText(fullPath) : "";
             bool fileChanged = Normalize(oldText) != Normalize(newText);
-            bool sourceChanged = config.importSrc == null || AssetDatabase.GetAssetPath(config.importSrc) != assetPath;
+            bool sourceChanged = currentSource == null || AssetDatabase.GetAssetPath(currentSource) != assetPath;
             bool sceneOutdated = EntriesInScene(playlist) != entries.Count;
 
             if (!fileChanged && !sourceChanged && !sceneOutdated)
             {
-                Remember(entry, $"Unverändert, {entries.Count} Videos", false);
-                report.Unchanged.Add($"{playlist.name} ({entries.Count} Videos)");
+                Remember(entry, $"Unchanged, {entries.Count} videos", false);
+                report.Unchanged.Add($"{playlist.name} ({entries.Count} videos)");
                 return;
             }
 
@@ -263,19 +294,13 @@ namespace YouTubePlaylistSync
                 AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
             }
 
-            Undo.RecordObject(config, "YouTube-Playlist synchronisieren");
-            config.importMode = PlaylistImportMode.LOCAL;
-            config.importSrc = AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath);
-            config.importPath = assetPath;
-            config.importUrl = YouTubeUrl(id);
-            EditorUtility.SetDirty(config);
-
+            PointConfigAt(config, AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath), assetPath, id);
             PlaylistEditor.UnPickle(playlist, newText);
             EditorSceneManager.MarkSceneDirty(playlist.gameObject.scene);
 
             string summary = sourceChanged && oldIds.Count == 0
-                ? $"{entries.Count} Videos übernommen"
-                : $"{entries.Count} Videos (+{added} neu, −{removed} entfernt)";
+                ? $"{entries.Count} videos imported"
+                : $"{entries.Count} videos (+{added} added, −{removed} removed)";
             Remember(entry, summary, false);
             report.Updated.Add(playlist.name + ": " + summary);
         }
@@ -299,25 +324,25 @@ namespace YouTubePlaylistSync
             {
                 try
                 {
-                    EditorUtility.DisplayProgressBar("YouTube-Playlists", "yt-dlp wird heruntergeladen …", 0f);
+                    EditorUtility.DisplayProgressBar(ProgressTitle, "Downloading yt-dlp …", 0f);
                     using (var client = new WebClient())
                         client.DownloadFile("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe", path);
                     ytDlpUpdatedThisSession = true;
                 }
                 catch (Exception e)
                 {
-                    error = "yt-dlp konnte nicht heruntergeladen werden: " + e.Message;
+                    error = "Could not download yt-dlp: " + e.Message;
                     return false;
                 }
             }
 
-            // YouTube ändert sich oft; ein veraltetes yt-dlp scheitert dann. Einmal pro Editor-Sitzung aktualisieren.
+            // YouTube changes often and outdated yt-dlp versions stop working. Update once per editor session.
             if (!ytDlpUpdatedThisSession || forceUpdate)
             {
-                EditorUtility.DisplayProgressBar("YouTube-Playlists", "yt-dlp wird aktualisiert …", 0f);
+                EditorUtility.DisplayProgressBar(ProgressTitle, "Updating yt-dlp …", 0f);
                 RunYtDlp("-U", 60000, out _, out string updateErr, out _);
                 if (!string.IsNullOrWhiteSpace(updateErr) && updateErr.Contains("ERROR"))
-                    Debug.LogWarning(Log + "yt-dlp-Update fehlgeschlagen, verwende vorhandene Version:\n" + updateErr);
+                    Debug.LogWarning(Log + "yt-dlp update failed, using the installed version:\n" + updateErr);
                 ytDlpUpdatedThisSession = true;
             }
 
@@ -337,13 +362,13 @@ namespace YouTubePlaylistSync
                 out string stdout, out string stderr, out int exitCode);
             if (!finished)
             {
-                error = "Zeitüberschreitung beim Abruf von YouTube";
+                error = "Timed out while fetching from YouTube";
                 return false;
             }
 
             if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout) || stdout.Trim() == "null")
             {
-                string line = (stderr ?? "").Split('\n').LastOrDefault(l => l.Contains("ERROR")) ?? $"yt-dlp beendet mit Code {exitCode}";
+                string line = (stderr ?? "").Split('\n').LastOrDefault(l => l.Contains("ERROR")) ?? $"yt-dlp exited with code {exitCode}";
                 error = line.Replace("ERROR: ", "").Trim();
                 return false;
             }
@@ -354,11 +379,11 @@ namespace YouTubePlaylistSync
             }
             catch (Exception e)
             {
-                error = "Antwort von yt-dlp nicht lesbar: " + e.Message;
+                error = "Could not read the yt-dlp output: " + e.Message;
                 return false;
             }
 
-            error = playlist == null ? "Leere Antwort von yt-dlp" : null;
+            error = playlist == null ? "yt-dlp returned nothing" : null;
             return playlist != null;
         }
 
@@ -381,7 +406,7 @@ namespace YouTubePlaylistSync
                 var errTask = process.StandardError.ReadToEndAsync();
                 if (!process.WaitForExit(timeoutMs))
                 {
-                    try { process.Kill(); } catch { /* bereits beendet */ }
+                    try { process.Kill(); } catch { /* already exited */ }
                     stdout = stderr = "";
                     exitCode = -1;
                     return false;
@@ -410,7 +435,7 @@ namespace YouTubePlaylistSync
         }
     }
 
-    /// <summary>Synchronisiert vor jedem VRChat-Build. Läuft vor den ProTV-Build-Checks (Reihenfolge -100).</summary>
+    /// <summary>Syncs before every VRChat build. Runs before ProTV's build checks (order -100).</summary>
     internal class YouTubePlaylistBuildHook : IVRCSDKBuildRequestedCallback
     {
         public int callbackOrder => -200;
@@ -422,7 +447,7 @@ namespace YouTubePlaylistSync
             YouTubePlaylistUpdater.Report report = YouTubePlaylistUpdater.SyncAllEnabled();
             if (report.Updated.Count > 0) EditorSceneManager.SaveOpenScenes();
 
-            // Ein fehlgeschlagener Abruf blockiert den Upload nicht: die Welt behält dann die bisherige Liste.
+            // A failed fetch does not block the upload: the world keeps the previous entries.
             return true;
         }
     }

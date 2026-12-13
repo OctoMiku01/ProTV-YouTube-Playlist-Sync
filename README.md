@@ -6,11 +6,9 @@
 >
 > This tool is mainly made for private use. You are welcome to try it, but it comes without any promise of support.
 
-A Unity editor tool for VRChat worlds that keeps ProTV (`dev.architech.protv`) playlists in sync with YouTube playlists.
-You pick which ProTV playlist follows which YouTube playlist, and the tool fetches the current videos before every
-VRChat upload. No more running ProTV's playlist generator and importing the file by hand.
-
-The editor UI is in German.
+A Unity editor tool for VRChat worlds that keeps ProTV (`dev.architech.protv`) playlists in sync with YouTube
+playlists. You pick which ProTV playlist follows which YouTube playlist, and the tool fetches the current videos
+before every VRChat upload. No more running ProTV's playlist generator and importing the file by hand.
 
 ## Why it still needs an upload
 
@@ -20,31 +18,42 @@ built. This tool automates that baking step; the upload itself stays.
 
 ## Requirements
 
-- VRChat Worlds SDK (tested with 3.11.0-beta.3)
-- ProTV 3 (tested with 3.0.0-beta.29.4)
+- VRChat Worlds SDK 3.7 or newer (tested with 3.11.0-beta.3)
+- ProTV 3 (tested with 3.0.0-beta.31)
 - Windows. The tool uses the `yt-dlp-full` executable in your user folder, the same one ProTV's
   *Generate Playlist from Youtube* downloads. If it is missing, the tool downloads it.
 
 ## Installation
 
-Copy the three files from `Editor/` into a folder named `Editor` in your project, for example `Assets/Editor/`.
+### VRChat Creator Companion (recommended)
 
-The folder must not belong to an assembly definition (`.asmdef`). The scripts use ProTV editor members that ProTV
-only exposes to Unity's default editor assembly, `Assembly-CSharp-Editor`.
+1. Add the repository: open **[the listing page](https://octomiku01.github.io/ProTV-YouTube-Playlist-Sync/)** and
+   click *Add to VRChat Creator Companion*, or add this URL under **Settings → Packages → Add Repository**:
+   ```
+   https://octomiku01.github.io/ProTV-YouTube-Playlist-Sync/index.json
+   ```
+2. In your world project, add **ProTV YouTube Playlist Sync**.
+
+ProTV itself comes from ArchiTech's own repository. If the Creator Companion cannot find `dev.architech.protv`, add
+that repository first.
+
+### Manually
+
+Download the zip of the latest [release](https://github.com/OctoMiku01/ProTV-YouTube-Playlist-Sync/releases) and
+extract it into `Packages/io.github.octomiku01.protv-youtube-playlist-sync/` of your project.
 
 ## Usage
 
-Open **Tools → YouTube Playlist Sync → YouTube-Playlists verwalten …**.
+Open **Tools → YouTube Playlist Sync → Manage YouTube Playlists…**.
 
 - Every ProTV playlist in the open scene gets a box. Tick it and paste a YouTube playlist link (anything with
   `list=…`) or just the playlist ID.
-- **Jetzt synchronisieren** fetches one playlist, **Alle aktivierten synchronisieren** fetches all ticked ones.
-- **Vor jedem VRChat-Upload automatisch synchronisieren** (on by default) does the same right before the VRChat SDK
-  builds the world. A failed fetch does not block the upload; the playlist keeps its previous entries.
+- **Sync Now** fetches one playlist, **Sync All Enabled** fetches all ticked ones.
+- **Sync automatically before every VRChat upload** (on by default) does the same right before the VRChat SDK builds
+  the world. A failed fetch does not block the upload; the playlist keeps its previous entries.
 - The box shows the YouTube title, the last sync time and the result (added and removed videos, or the error).
 
-**Tools → YouTube Playlist Sync → Playlists von YouTube aktualisieren** syncs all ticked playlists without opening the
-window.
+**Tools → YouTube Playlist Sync → Sync All Playlists Now** syncs all ticked playlists without opening the window.
 
 ## How it works
 
@@ -60,6 +69,11 @@ window.
 - Which playlist follows which YouTube playlist is stored in `ProjectSettings/YouTubePlaylistSync.asset`, not in the
   scene, so it is never uploaded with the world.
 - On first use, playlists whose current file name contains a YouTube playlist ID are linked to it automatically.
+
+## Releasing (maintainers)
+
+Raise `version` in `package.json`, add a section to `CHANGELOG.md`, then push a tag `v<version>`. The release
+workflow builds the zip, creates the GitHub release and rebuilds the VPM listing on GitHub Pages.
 
 ## License
 

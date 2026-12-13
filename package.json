@@ -1,0 +1,25 @@
+{
+  "name": "io.github.octomiku01.protv-youtube-playlist-sync",
+  "displayName": "ProTV YouTube Playlist Sync",
+  "version": "1.0.0",
+  "description": "Keeps ProTV playlists in sync with YouTube playlists. Pick which ProTV playlist follows which YouTube playlist; the videos are fetched before every VRChat upload.",
+  "unity": "2022.3",
+  "author": {
+    "name": "OctoMiku01",
+    "url": "https://github.com/OctoMiku01"
+  },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/OctoMiku01/ProTV-YouTube-Playlist-Sync#readme",
+  "changelogUrl": "https://github.com/OctoMiku01/ProTV-YouTube-Playlist-Sync/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/OctoMiku01/ProTV-YouTube-Playlist-Sync/blob/main/LICENSE",
+  "keywords": [
+    "vrchat",
+    "protv",
+    "youtube",
+    "playlist"
+  ],
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.7.0",
+    "dev.architech.protv": ">=3.0.0-beta.29"
+  }
+}

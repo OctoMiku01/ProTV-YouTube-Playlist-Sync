@@ -7,7 +7,7 @@ using Entry = YouTubePlaylistSync.YouTubePlaylistSyncSettings.Entry;
 
 namespace YouTubePlaylistSync
 {
-    /// <summary>Fenster zum Verwalten, welche ProTV-Playlist mit welcher YouTube-Playlist synchronisiert wird.</summary>
+    /// <summary>Window to manage which ProTV playlist is synced with which YouTube playlist.</summary>
     public class YouTubePlaylistSyncWindow : EditorWindow
     {
         private List<(Playlist playlist, Entry entry)> rows = new List<(Playlist, Entry)>();
@@ -16,11 +16,11 @@ namespace YouTubePlaylistSync
         private string ytDlpVersion;
         private GUIStyle titleStyle, okStyle, failStyle;
 
-        [MenuItem("Tools/YouTube Playlist Sync/YouTube-Playlists verwalten …", false, 0)]
+        [MenuItem("Tools/YouTube Playlist Sync/Manage YouTube Playlists…", false, 0)]
         public static void Open()
         {
             var window = GetWindow<YouTubePlaylistSyncWindow>();
-            window.titleContent = new GUIContent("YouTube-Playlists", EditorGUIUtility.IconContent("d_PlayButton").image);
+            window.titleContent = new GUIContent("YouTube Playlists", EditorGUIUtility.IconContent("d_PlayButton").image);
             window.minSize = new Vector2(520, 260);
             window.Show();
         }
@@ -54,19 +54,19 @@ namespace YouTubePlaylistSync
             YouTubePlaylistSyncSettings settings = YouTubePlaylistSyncSettings.instance;
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
 
-            // ---------- Kopfbereich ----------
+            // ---------- Header ----------
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label("Szene: " + scene.name + (scene.isDirty ? " *" : ""), EditorStyles.miniLabel);
+                GUILayout.Label("Scene: " + scene.name + (scene.isDirty ? " *" : ""), EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Neu laden", EditorStyles.toolbarButton)) Refresh();
+                if (GUILayout.Button("Reload", EditorStyles.toolbarButton)) Refresh();
             }
 
             EditorGUILayout.Space(4);
             EditorGUI.BeginChangeCheck();
             bool auto = EditorGUILayout.ToggleLeft(
-                new GUIContent("Vor jedem VRChat-Upload automatisch synchronisieren",
-                    "Holt alle aktivierten Playlists von YouTube, bevor das VRChat-SDK die Welt baut. Ein Fehler blockiert den Upload nicht."),
+                new GUIContent("Sync automatically before every VRChat upload",
+                    "Fetches all enabled playlists from YouTube before the VRChat SDK builds the world. A failure does not block the upload."),
                 settings.autoBeforeBuild);
             if (EditorGUI.EndChangeCheck())
             {
@@ -76,9 +76,9 @@ namespace YouTubePlaylistSync
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label("yt-dlp: " + (ytDlpVersion ?? "nicht vorhanden (wird beim ersten Abgleich geladen)"), EditorStyles.miniLabel);
+                GUILayout.Label("yt-dlp: " + (ytDlpVersion ?? "not installed (downloaded on first sync)"), EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("yt-dlp aktualisieren", EditorStyles.miniButton, GUILayout.Width(120)))
+                if (GUILayout.Button("Update yt-dlp", EditorStyles.miniButton, GUILayout.Width(100)))
                 {
                     try { YouTubePlaylistUpdater.EnsureYtDlp(out _, forceUpdate: true); }
                     finally { EditorUtility.ClearProgressBar(); }
@@ -89,7 +89,7 @@ namespace YouTubePlaylistSync
             int enabledCount = rows.Count(r => r.entry.enabled && !string.IsNullOrEmpty(r.entry.youtubeId));
             using (new EditorGUI.DisabledScope(enabledCount == 0))
             {
-                if (GUILayout.Button($"Alle aktivierten synchronisieren ({enabledCount})", GUILayout.Height(26)))
+                if (GUILayout.Button($"Sync All Enabled ({enabledCount})", GUILayout.Height(26)))
                 {
                     YouTubePlaylistUpdater.SyncAllEnabled();
                     GUIUtility.ExitGUI();
@@ -97,14 +97,14 @@ namespace YouTubePlaylistSync
             }
 
             if (scene.isDirty)
-                EditorGUILayout.HelpBox("Die Szene hat ungespeicherte Änderungen. Mit Strg+S speichern; ein Upload speichert sie automatisch.", MessageType.Info);
+                EditorGUILayout.HelpBox("The scene has unsaved changes. Save with Ctrl+S; an upload saves it automatically.", MessageType.Info);
 
             EditorGUILayout.Space(4);
 
             // ---------- Playlists ----------
             if (rows.Count == 0)
             {
-                EditorGUILayout.HelpBox("In der offenen Szene gibt es keine ProTV-Playlist.", MessageType.Info);
+                EditorGUILayout.HelpBox("The open scene has no ProTV playlist.", MessageType.Info);
                 return;
             }
 
@@ -123,7 +123,7 @@ namespace YouTubePlaylistSync
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                // Zeile 1: Aktiv, Name, Anzahl, Auswählen
+                // Row 1: enabled, name, entry count, select
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     EditorGUI.BeginChangeCheck();
@@ -135,10 +135,10 @@ namespace YouTubePlaylistSync
                     }
 
                     GUILayout.Label(playlist.name, titleStyle);
-                    if (!playlist.gameObject.activeInHierarchy) GUILayout.Label("(inaktiv)", EditorStyles.miniLabel);
+                    if (!playlist.gameObject.activeInHierarchy) GUILayout.Label("(inactive)", EditorStyles.miniLabel);
                     GUILayout.FlexibleSpace();
-                    GUILayout.Label($"{YouTubePlaylistUpdater.EntriesInScene(playlist)} Einträge in der Welt", EditorStyles.miniLabel);
-                    if (GUILayout.Button("Auswählen", EditorStyles.miniButton, GUILayout.Width(70)))
+                    GUILayout.Label($"{YouTubePlaylistUpdater.EntriesInScene(playlist)} entries in the world", EditorStyles.miniLabel);
+                    if (GUILayout.Button("Select", EditorStyles.miniButton, GUILayout.Width(55)))
                     {
                         Selection.activeObject = playlist.gameObject;
                         EditorGUIUtility.PingObject(playlist.gameObject);
@@ -147,10 +147,10 @@ namespace YouTubePlaylistSync
 
                 using (new EditorGUI.DisabledScope(!entry.enabled))
                 {
-                    // Zeile 2: YouTube-Playlist
+                    // Row 2: YouTube playlist
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        GUILayout.Label("YouTube-Playlist", GUILayout.Width(100));
+                        GUILayout.Label("YouTube playlist", GUILayout.Width(100));
                         invalidInput.TryGetValue(entry.playlistKey, out string pending);
                         EditorGUI.BeginChangeCheck();
                         string input = EditorGUILayout.DelayedTextField(pending ?? entry.youtubeId ?? "");
@@ -158,9 +158,9 @@ namespace YouTubePlaylistSync
 
                         using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(entry.youtubeId)))
                         {
-                            if (GUILayout.Button("Öffnen", EditorStyles.miniButton, GUILayout.Width(55)))
+                            if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(45)))
                                 Application.OpenURL(YouTubePlaylistUpdater.YouTubeUrl(entry.youtubeId));
-                            if (GUILayout.Button("Jetzt synchronisieren", EditorStyles.miniButton, GUILayout.Width(130)))
+                            if (GUILayout.Button("Sync Now", EditorStyles.miniButton, GUILayout.Width(70)))
                             {
                                 YouTubePlaylistUpdater.Sync(new List<(Playlist, Entry)> { (playlist, entry) });
                                 GUIUtility.ExitGUI();
@@ -169,25 +169,25 @@ namespace YouTubePlaylistSync
                     }
 
                     if (invalidInput.ContainsKey(entry.playlistKey))
-                        EditorGUILayout.HelpBox("Keine YouTube-Playlist erkannt. Erwartet wird ein Link mit „list=…“ oder die Playlist-ID.", MessageType.Warning);
+                        EditorGUILayout.HelpBox("No YouTube playlist found. Expected a link with \"list=…\" or the playlist ID.", MessageType.Warning);
                     else if (entry.enabled && string.IsNullOrEmpty(entry.youtubeId))
-                        EditorGUILayout.HelpBox("Link oder ID einer YouTube-Playlist eintragen, z. B. https://www.youtube.com/playlist?list=PL…", MessageType.None);
+                        EditorGUILayout.HelpBox("Paste the link or ID of a YouTube playlist, e.g. https://www.youtube.com/playlist?list=PL…", MessageType.None);
                 }
 
-                // Zeile 3: Status
+                // Row 3: status
                 var info = new List<string>();
-                if (!string.IsNullOrEmpty(entry.youtubeTitle)) info.Add("„" + entry.youtubeTitle + "“");
-                if (!string.IsNullOrEmpty(entry.lastSync)) info.Add("zuletzt " + entry.lastSync);
+                if (!string.IsNullOrEmpty(entry.youtubeTitle)) info.Add("\"" + entry.youtubeTitle + "\"");
+                if (!string.IsNullOrEmpty(entry.lastSync)) info.Add("last synced " + entry.lastSync);
                 if (info.Count > 0) GUILayout.Label(string.Join(" · ", info), EditorStyles.miniLabel);
                 if (!string.IsNullOrEmpty(entry.lastResult))
-                    GUILayout.Label((entry.lastFailed ? "Fehler: " : "") + entry.lastResult, entry.lastFailed ? failStyle : okStyle);
+                    GUILayout.Label((entry.lastFailed ? "Error: " : "") + entry.lastResult, entry.lastFailed ? failStyle : okStyle);
 
                 string file = YouTubePlaylistUpdater.ImportFilePath(playlist);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    GUILayout.Label("Datei: " + (file ?? "–"), EditorStyles.miniLabel);
+                    GUILayout.Label("File: " + (file ?? "–"), EditorStyles.miniLabel);
                     GUILayout.FlexibleSpace();
-                    if (file != null && GUILayout.Button("Zeigen", EditorStyles.miniButton, GUILayout.Width(55)))
+                    if (file != null && GUILayout.Button("Show", EditorStyles.miniButton, GUILayout.Width(45)))
                         EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<TextAsset>(file));
                 }
             }
@@ -219,7 +219,7 @@ namespace YouTubePlaylistSync
             entry.youtubeId = id;
             entry.youtubeTitle = null;
             entry.lastSync = null;
-            entry.lastResult = id == null ? null : "Noch nicht synchronisiert";
+            entry.lastResult = id == null ? null : "Not synced yet";
             entry.lastFailed = false;
             settings.Persist();
         }

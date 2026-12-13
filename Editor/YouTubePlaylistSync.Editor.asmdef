@@ -1,0 +1,24 @@
+{
+    "name": "YouTubePlaylistSync.Editor",
+    "rootNamespace": "YouTubePlaylistSync",
+    "references": [
+        "ArchiTech.ProTV.Runtime",
+        "ArchiTech.ProTV.Editor",
+        "ArchiTech.SDK.Runtime",
+        "ArchiTech.SDK.Editor",
+        "UdonSharp.Runtime",
+        "UdonSharp.Editor",
+        "VRC.Udon"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
