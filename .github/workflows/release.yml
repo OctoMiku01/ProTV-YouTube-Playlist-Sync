@@ -1,16 +1,14 @@
 name: Release
 
 # Push a tag like v1.0.1 (matching "version" in package.json) to publish a release.
-# The VPM listing for the VRChat Creator Companion is rebuilt from all releases and served with GitHub Pages.
+# The release carries the package zip and package.json; the VCC listing in OctoMiku01/vpm
+# (https://vpm.mikubeam.de) picks it up on its next build.
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: release
@@ -18,7 +16,6 @@ concurrency:
 
 jobs:
   release:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,24 +51,3 @@ jobs:
             "${{ steps.pkg.outputs.name }}-${{ steps.pkg.outputs.version }}.zip" package.json \
             --title "$GITHUB_REF_NAME" --notes-file notes.md
 
-  listing:
-    needs: release
-    if: always() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build VPM listing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/build_listing.py site
-
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v4

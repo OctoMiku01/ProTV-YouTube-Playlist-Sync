@@ -27,10 +27,10 @@ built. This tool automates that baking step; the upload itself stays.
 
 ### VRChat Creator Companion (recommended)
 
-1. Add the repository: open **[the listing page](https://octomiku01.github.io/ProTV-YouTube-Playlist-Sync/)** and
-   click *Add to VRChat Creator Companion*, or add this URL under **Settings → Packages → Add Repository**:
+1. Add the repository: open **[vpm.mikubeam.de](https://vpm.mikubeam.de)** and click *Add to VCC*, or add this URL
+   under **Settings → Packages → Add Repository**:
    ```
-   https://octomiku01.github.io/ProTV-YouTube-Playlist-Sync/index.json
+   https://vpm.mikubeam.de/index.json
    ```
 2. In your world project, add **ProTV YouTube Playlist Sync**.
 
@@ -73,7 +73,8 @@ Open **Tools → YouTube Playlist Sync → Manage YouTube Playlists…**.
 ## Releasing (maintainers)
 
 Raise `version` in `package.json`, add a section to `CHANGELOG.md`, then push a tag `v<version>`. The release
-workflow builds the zip, creates the GitHub release and rebuilds the VPM listing on GitHub Pages.
+workflow builds the zip and creates the GitHub release. The [VCC listing](https://github.com/OctoMiku01/vpm) picks up
+the new version on its next build (every 6 hours, or run its workflow by hand).
 
 ## License
 
