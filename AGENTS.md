@@ -36,6 +36,7 @@ Unity-Editor-Tool für VRChat-Welten als VPM-Paket (`de.mikubeam.protv-youtube-p
 
 ## Wichtige Konventionen & Besonderheiten
 
+- **`AGENTS.md` immer mitpflegen:** Sie ist die geräteübergreifende Erinnerung für dieses Projekt. Bei jeder Änderung an Architektur, Befehlen, Versionen, Branches, Entscheidungen oder Stolperfallen im selben Commit aktualisieren und Veraltetes ersetzen statt nur anzuhängen; keine Secrets oder privaten Daten eintragen. Gepusht wird nur nach Freigabe des Nutzers.
 - **Immer VPM-Paketstruktur wahren**: Keine losen Skripte in `Assets/Editor/` eines Zielprojekts ablegen; dieses Repo dient als Vorlage für alle weiteren `de.mikubeam.<tool-name>`-Pakete.
 - **`.meta`-Dateien & GUIDs erhalten**: Bestehende `.meta`-Dateien niemals löschen oder neu generieren – insbesondere die Skript-GUID von `YouTubePlaylistSyncSettings.cs.meta` muss stabil bleiben, damit `ProjectSettings/YouTubePlaylistSync.asset` weiter geladen wird. Neue Dateien benötigen passende `.meta`-Dateien; neue Top-Level-Ordner/-Dateien müssen zusätzlich in `.github/workflows/release.yml` in den `zip`-Befehl aufgenommen werden.
 - **Interne ProTV-Felder**: Da der Code in einer eigenen `asmdef` liegt, stehen `internal`-Felder von ProTV nicht direkt offen – Zugriff erfolgt konsequent über `SerializedObject` / `FindProperty`.
